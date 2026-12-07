@@ -1,0 +1,31 @@
+steps:
+  # 1. Docker image  build 
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloudpulse-repo/cloudpulse:$SHORT_SHA'
+      - '.'
+
+  # 2. Image  Artifact Registry  upload (push) 
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloudpulse-repo/cloudpulse:$SHORT_SHA'
+
+  # 3. Cloud Run  live deploy 
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'cloudpulse-service'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/cloudpulse-repo/cloudpulse:$SHORT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+
+images:
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/cloudpulse-repo/cloudpulse:$SHORT_SHA'
+options:
+  logging: CLOUD_LOGGING_ONLY
