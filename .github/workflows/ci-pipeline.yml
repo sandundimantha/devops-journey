@@ -1,28 +1,36 @@
-name: CloudPulse CI Pipeline
+name: CloudPulse CI/CD Pipeline
 
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
 
 jobs:
-  build-and-test:
+  build-test-and-verify:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. GitHub repository  code  
-      - name: Checkout code
+      # 1. GitHub repository  code 
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Node.js  
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      # 3. Libraries install  code  check 
-      - name: Install dependencies
-        run: npm install
-
-      # 4. Docker image  build  error check 
+      # 2. Docker Image  build 
       - name: Build Docker Image
-        run: docker build -t cloudpulse-api:latest .
+        run: docker build -t cloudpulse-api:${{ github.sha }} .
+
+      # 3. Container  background  run  API endpoints test  (Smoke Test)
+      - name: Run Container & Verify Endpoints
+        run: |
+          docker run -d -p 8080:8080 --name cloudpulse-test cloudpulse-api:${{ github.sha }}
+          sleep 3
+          echo "Testing Root Endpoint (/):"
+          curl --fail http://localhost:8080/
+          echo ""
+          echo "Testing Health Endpoint (/health):"
+          curl --fail http://localhost:8080/health
+
+      # 4. Test  container clean 
+      - name: Cleanup Container
+        if: always()
+        run: docker rm -f cloudpulse-test || true
