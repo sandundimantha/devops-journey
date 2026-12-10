@@ -1,6 +1,6 @@
 FROM node:20-alpine
 WORKDIR /user/src/app
-COPY package*.json ./
+COPY package.json package-lock.json ./
 RUN npm install --only=production
 COPY . .
 EXPOSE 8080
