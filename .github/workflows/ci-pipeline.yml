@@ -1,4 +1,4 @@
-name: CloudPulse CI/CD Pipeline
+name: CloudPulse DevSecOps Pipeline
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build-test-and-verify:
+  build-scan-and-verify:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,7 +19,18 @@ jobs:
       - name: Build Docker Image
         run: docker build -t cloudpulse-api:${{ github.sha }} .
 
-      # 3. Container  background  run  API endpoints test  (Smoke Test)
+      # 3. Trivy  Docker Image  Security Vulnerabilities scan 
+      - name: Run Trivy Vulnerability Scanner
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'cloudpulse-api:${{ github.sha }}'
+          format: 'table'
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      # 4. Container run  API endpoints test  (Smoke Test)
       - name: Run Container & Verify Endpoints
         run: |
           docker run -d -p 8080:8080 --name cloudpulse-test cloudpulse-api:${{ github.sha }}
@@ -30,7 +41,7 @@ jobs:
           echo "Testing Health Endpoint (/health):"
           curl --fail http://localhost:8080/health
 
-      # 4. Test  container clean 
+      # 5. Test  container  clean
       - name: Cleanup Container
         if: always()
         run: docker rm -f cloudpulse-test || true
